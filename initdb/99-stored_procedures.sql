@@ -11,7 +11,7 @@ BEGIN
         (casterData->>2)::text
     )
     ON CONFLICT (caster, host, username) DO UPDATE 
-    SET caster = EXCLUDED.caster -- Nødvendig for at få returneret den eksisterende casters id
+    SET caster = EXCLUDED.caster -- Necessary to return caster ID
     RETURNING caster_id INTO casterId;
 END;
 $$;
@@ -183,5 +183,36 @@ BEGIN
         ecef_y = EXCLUDED.ecef_y,
         ecef_z = EXCLUDED.ecef_z,
         antHgt = EXCLUDED.antHgt;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.cleanup_old_data(retention INTERVAL DEFAULT NULL)
+RETURNS SETOF TEXT
+LANGUAGE plpgsql
+SET lock_timeout = '30s'
+AS $$
+DECLARE
+    deleted_rows BIGINT;
+BEGIN
+    -- No value given (or NULL from an unset environment variable): use the default
+    retention := COALESCE(retention, INTERVAL '2 weeks');
+
+    -- Guard against values like '0' or '1 second' that would drop nearly everything
+    IF retention < INTERVAL '1 day' THEN
+        RAISE EXCEPTION 'Retention % is too short, refusing to drop data', retention;
+    END IF;
+
+    RAISE NOTICE 'Dropping chunks older than %', retention;
+
+    -- Return the names of the dropped chunks, so they show up in the job's log
+    RETURN QUERY SELECT drop_chunks('rtcm_messages', older_than => retention)::text;
+    RETURN QUERY SELECT drop_chunks('observations',  older_than => retention)::text;
+
+    -- connection_logger is an ordinary table.
+    -- Only closed outages are removed; open ones (reconnect_time IS NULL) are kept.
+    DELETE FROM connection_logger
+    WHERE reconnect_time < now() - retention;
+    GET DIAGNOSTICS deleted_rows = ROW_COUNT;
+    RETURN NEXT format('connection_logger: %s rows deleted', deleted_rows);
 END;
 $$;

@@ -148,7 +148,6 @@ async def decodeInsertConsumer(
             )
             logger.error(f"Will retry database connection in {sleepTime} seconds!")
             await asyncio.sleep(sleepTime)
-    logger.info(f"Connected to database: {dbSettings.database}@{dbSettings.host}.")
     try:
         while not pipe_read.poll():
             await asyncio.sleep(checkInterval)
@@ -533,6 +532,25 @@ async def periodicSourceTableRefresh(
             )
 
 
+async def periodicCleanup(dbSettings: DbSettings, interval: int) -> None:
+    """Drops chunks older than DB_RETENTION_INTERVAL. Runs at start-up and then every `interval` seconds."""
+    retention = (
+        os.environ.get("DB_RETENTION_INTERVAL") or None
+    )  # unset or empty -> function default
+    while True:
+        try:
+            async with DatabaseConnection(dbSettings) as connection:
+                dropped = await connection.fetchval(
+                    "SELECT cleanup_old_data($1::text::interval)", retention
+                )
+                logger.info(
+                    f"Cleanup dropped {len(dropped)} chunks: {[r[0] for r in dropped]}"
+                )
+        except OSError as error:
+            logger.error(f"Cleanup failed, retrying in {interval} s: {error!r}")
+        await asyncio.sleep(interval)
+
+
 def load_connections():
     with open("./conf/connections.json", "r") as f:
         connections = json.load(f)
@@ -821,25 +839,6 @@ def RunMultiProcessing(
         for decodingProcess in decoderProcesses:
             decodingProcess.start()
 
-        # here we introduce a watcher of the spawned child processes
-        # logger.info(f"Introducing watcher for {readingProcesses + decoderProcesses}")
-
-        # while True:
-        #     # Wait 300 seconds between checking processes for aliveness
-        #     # This code is blocking, since all work has been distributed on separate processes.
-        #     sleep(300)
-
-        #     for proc in readingProcesses + decoderProcesses:
-        #         exitcode = proc.process.exitcode
-        #         logger.debug(
-        #             f"Checking process {proc} {proc.process} which has exit_code {exitcode}."
-        #         )
-        #         if exitcode is not None:
-        #             logger.warning(
-        #                 f"Restarting process {proc} {proc.process} with un-expected exit_code {exitcode}."
-        #             )
-        #             proc.start()
-
         # here we set up a main asyncio loop, which takes care of signal handling and passing on
         loop = asyncio.new_event_loop()
         signal_handler = SignalHandler(loop, readingProcesses + decoderProcesses)
@@ -854,6 +853,10 @@ def RunMultiProcessing(
                     processingSettings.sourcetableRefresh,
                 )
             )
+
+        # we run db clean up every hour
+        loop.create_task(periodicCleanup(dbSettings, 3600))
+
         # we run forever until the process is interrupted/killed from OS
         loop.run_forever()
         logger.debug(f"Main asyncio loop {id(loop)} ended. Joining processes.")
