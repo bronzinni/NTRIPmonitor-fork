@@ -292,14 +292,14 @@ async def procRtcmStream(
     retry: int = 3,
 ) -> None:
     ntripclient = NtripClients()
-    ntripLogger = NtripLogHandler(dbSettings, mountPoint.mountpoint)
+    ntripLogger = NtripLogHandler(dbSettings, mountPoint)
+
     await ntripLogger.initializePool()
     ntripclient = await ntripLogger.requestStream(
         ntripclient, casterSettings, log_disconnect=False
     )
-    encodedFrames = []
 
-    logger.debug(mountPoint)
+    encodedFrames = []
 
     asyncio.create_task(
         periodicFrameAppender(encodedFrames, sharedEncoded, lock, mountPoint.mountpoint)

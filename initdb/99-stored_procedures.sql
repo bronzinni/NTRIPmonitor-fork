@@ -94,60 +94,21 @@ END;
 $$;
 
 
-CREATE OR REPLACE FUNCTION public.insert_ephemerides_GPS(decodedObsFrame json)
- RETURNS VOID
- LANGUAGE plpgsql
-AS $$
-BEGIN
-    INSERT INTO ephemerides_GPS(rtcm_id, obs_epoch, sat_id, idot, iode, toc, af2, af1, af0, iodc, crs, deltan, M0, cuc, ecc, cus, sqrta, toe, cic, omega0, cis, i0, crc, omega, omegadot)
-    SELECT (json_array_elements->>0)::bigint,
-           (json_array_elements->>1)::timestamp with time zone,
-           (json_array_elements->>2)::char(3),
-           (json_array_elements->>3)::double precision,
-           (json_array_elements->>4)::integer, 
-           (json_array_elements->>5)::double precision, 
-           (json_array_elements->>6)::double precision, 
-           (json_array_elements->>7)::double precision, 
-           (json_array_elements->>8)::double precision, 
-           (json_array_elements->>9)::integer, 
-
-           (json_array_elements->>10)::double precision,
-           (json_array_elements->>11)::double precision, 
-           (json_array_elements->>12)::double precision,
-           (json_array_elements->>13)::double precision, 
-           (json_array_elements->>14)::double precision,
-           (json_array_elements->>15)::double precision, 
-           (json_array_elements->>16)::double precision,
-
-           (json_array_elements->>17)::double precision, 
-
-           (json_array_elements->>18)::double precision,
-           (json_array_elements->>19)::double precision, 
-           (json_array_elements->>20)::double precision,
-           (json_array_elements->>21)::double precision, 
-           (json_array_elements->>22)::double precision,
-           (json_array_elements->>23)::double precision, 
-           (json_array_elements->>24)::double precision
-    FROM json_array_elements(decodedObsFrame);
-END;
-$$;
-
-
-
 CREATE OR REPLACE FUNCTION public.insert_disconnect_log(logData JSON, OUT log_id INT)
 RETURNS int
 LANGUAGE plpgsql
 AS $$
 BEGIN
     -- Insert into connection_logger and get the ID
-    INSERT INTO connection_logger (mountpoint, disconnect_time)
+    INSERT INTO connection_logger (mountpoint_id, disconnect_time)
     VALUES (
-        (logData->>0)::text, 
-        (logData->>1)::timestamp without time zone
+        (logData->>0)::int, 
+        (logData->>1)::timestamp AT TIME ZONE 'UTC'
     )
     RETURNING id INTO log_id;
 END;
 $$;
+
 
 CREATE OR REPLACE FUNCTION public.update_reconnect_log(logData JSON)
 RETURNS VOID
@@ -156,7 +117,7 @@ AS $$
 BEGIN
     -- Update reconnect_time in connection_logger
     UPDATE connection_logger
-    SET reconnect_time = (logData->>1)::timestamp without time zone
+    SET reconnect_time = (logData->>1)::timestamp AT TIME ZONE 'UTC'
     WHERE id = (logData->>0)::int;
     RETURN;
 END;

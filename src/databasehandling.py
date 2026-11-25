@@ -1,12 +1,12 @@
 import asyncio
 import json
 import logging
-from time import gmtime, strftime, time
+from datetime import UTC, datetime
 from typing import ClassVar
 
 import asyncpg
 
-from ntripclasses import Caster
+from ntripclasses import Caster, Mountpoint
 from ntripclient import NtripClients
 from settings import DbSettings
 
@@ -263,24 +263,20 @@ class NtripObservationHandler(DatabaseHandler):
 
 
 class NtripLogHandler(DatabaseHandler):
-    def __init__(self, dbSettings: DbSettings, mountpoint: str):
+    def __init__(self, dbSettings: DbSettings, mountpoint: Mountpoint):
         super().__init__(dbSettings)
         self.mountpoint = mountpoint
         self.disconnect_id = None
 
     async def insert_disconnect_log(self):
-        timestamp = time()
-        disconnect_time = strftime(
-            f"%Y-%m-%d %H:%M:%S.{int(timestamp % 1 * 1000000):06}",
-            gmtime(timestamp),
-        )
+        disconnect_time = datetime.now(UTC).isoformat()
 
         # A DB outage must not end the stream task, so log and carry on
         try:
             async with self.pool.acquire() as connection:
                 self.disconnect_id = await connection.fetchval(
                     "SELECT insert_disconnect_log($1::json)",
-                    json.dumps([self.mountpoint, disconnect_time]),
+                    json.dumps([self.mountpoint.mountpoint_id, disconnect_time]),
                 )
         except (asyncpg.PostgresError, OSError, TypeError) as error:
             logger.error(
@@ -288,11 +284,7 @@ class NtripLogHandler(DatabaseHandler):
             )
 
     async def update_reconnect_log(self):
-        timestamp = time()
-        reconnect_time = strftime(
-            f"%Y-%m-%d %H:%M:%S.{int(timestamp % 1 * 1000000):06}",
-            gmtime(timestamp),
-        )
+        reconnect_time = datetime.now(UTC).isoformat()
         try:
             async with self.pool.acquire() as connection:
                 await connection.execute(
@@ -324,16 +316,16 @@ class NtripLogHandler(DatabaseHandler):
         """
 
         if log_disconnect and not self.disconnect_id:
-            # If not initialization and mountpoint not already disconnected
+            # If not during initialization and mountpoint not already disconnected
             # Insert database entry with disconnect timestamp.
+            logger.info(f"{self.mountpoint.mountpoint}: Connection lost.")
             await self.insert_disconnect_log()
-            logger.info(f"{self.mountpoint}: Connection lost.")
 
         while True:
             try:
                 await ntripclient.requestNtripStream(
                     casterSettings.casterUrl,
-                    self.mountpoint,
+                    self.mountpoint.mountpoint,
                     casterSettings.user,
                     casterSettings.password,
                 )
