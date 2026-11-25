@@ -6,9 +6,7 @@ ENV PYTHONDONTWRITEBYTECODE=1
 COPY requirements.txt ./
 
 # Updates to newest packages,
-RUN apk update \
-    && apk upgrade --no-cache --available \
-    && apk add --no-cache \
+RUN apk upgrade --no-cache --available \
     && pip install --no-cache-dir -r requirements.txt \
     && mkdir ./config \
     && addgroup -S -g 1000 ntripmonitor \

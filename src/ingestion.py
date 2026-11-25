@@ -832,6 +832,7 @@ def RunMultiProcessing(
                 lock,
                 os.path.join(HEARTBEAT_DIR, f"ntripmonitor-decoder-{i}"),
             )
+            logger.info(f"Starting {decodingProcess}.")
             decoderProcesses.append(decodingProcess)
 
         for readingProcess in readingProcesses:

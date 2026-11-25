@@ -76,9 +76,7 @@ class NtripClients:
             ) from error
         except OSError as error:
             raise OSError(f"Connection to {casterUrl} failed with: {error}") from error
-        logger.info(
-            f"{self.ntripMountPoint}: Connection to {casterUrl} open. Ready to write."
-        )
+        logger.info(f"Connection to {casterUrl} open.")
         return True
 
     async def closeNtripConnection(self) -> None:

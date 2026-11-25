@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS observations(
     obs_id BIGSERIAL,
-    rtcm_id BIGINT NOT NULL, -- REFERENCES rtcm_messages(rtcm_id) ON DELETE CASCADE,
+    rtcm_id BIGINT NOT NULL,
     obs_epoch TIMESTAMPTZ NOT NULL,
     sat_sys CHAR(1),
     sat_id INT,
