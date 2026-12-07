@@ -24,7 +24,7 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": 3,
+  "id": null,
   "links": [],
   "panels": [
     {
@@ -124,25 +124,8 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, o.obs_epoch, o.sat_count\n  FROM rtcm_messages r\n  CROSS JOIN LATERAL (\n    SELECT MIN(obs.obs_epoch) AS obs_epoch, COUNT(DISTINCT obs.sat_id) AS sat_count\n    FROM observations obs\n    WHERE obs.rtcm_id = r.rtcm_id\n  ) o\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT m.mountpoint,\n  AVG(gps_sum) AS \"GPS\",\n  AVG(glo_sum) AS \"GLONASS\",\n  AVG(gal_sum) AS \"GALILEO\",\n  AVG(bds_sum) AS \"BEIDOU\"\nFROM (\n  SELECT\n    mountpoint_id,\n    $__timeGroup(time_received, $__interval) AS time,\n    SUM(CASE WHEN msg_type BETWEEN 1071 AND 1077 THEN sat_count END)/CAST($__interval_ms/1000 AS INT) AS gps_sum,\n    SUM(CASE WHEN msg_type BETWEEN 1081 AND 1087 THEN sat_count END)/CAST($__interval_ms/1000 AS INT) AS glo_sum,\n    SUM(CASE WHEN msg_type BETWEEN 1091 AND 1097 THEN sat_count END)/CAST($__interval_ms/1000 AS INT) AS gal_sum,\n    SUM(CASE WHEN msg_type BETWEEN 1121 AND 1127 THEN sat_count END)/CAST($__interval_ms/1000 AS INT) AS bds_sum\n  FROM msm\n  GROUP BY mountpoint_id, time\n) s\nINNER JOIN mountpoints m ON m.mountpoint_id = s.mountpoint_id\nINNER JOIN casters c ON c.caster_id = m.caster_id\nGROUP BY c.caster, m.mountpoint\nORDER BY c.caster, m.mountpoint\n",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "rawSql": "SELECT m.mountpoint,\n  AVG(gps_sum) AS \"GPS\",\n  AVG(glo_sum) AS \"GLONASS\",\n  AVG(gal_sum) AS \"GALILEO\",\n  AVG(bds_sum) AS \"BEIDOU\"\nFROM (\n  SELECT\n    r.mountpoint_id,\n    $__timeGroup(r.time_received, $__interval) AS time,\n    SUM(CASE WHEN r.msg_type BETWEEN 1071 AND 1077 THEN r.sat_count END)/CAST($__interval_ms/1000 AS INT) AS gps_sum,\n    SUM(CASE WHEN r.msg_type BETWEEN 1081 AND 1087 THEN r.sat_count END)/CAST($__interval_ms/1000 AS INT) AS glo_sum,\n    SUM(CASE WHEN r.msg_type BETWEEN 1091 AND 1097 THEN r.sat_count END)/CAST($__interval_ms/1000 AS INT) AS gal_sum,\n    SUM(CASE WHEN r.msg_type BETWEEN 1121 AND 1127 THEN r.sat_count END)/CAST($__interval_ms/1000 AS INT) AS bds_sum\n  FROM rtcm_messages r\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n  GROUP BY r.mountpoint_id, time\n) s\nINNER JOIN mountpoints m ON m.mountpoint_id = s.mountpoint_id\nINNER JOIN casters c ON c.caster_id = m.caster_id\nGROUP BY c.caster, m.mountpoint\nORDER BY c.caster, m.mountpoint\n",
+          "refId": "A"
         }
       ],
       "title": "Satellite count average",
@@ -238,68 +221,9 @@
           },
           "editorMode": "code",
           "format": "time_series",
-          "group": [
-            {
-              "params": [
-                "1m",
-                "none"
-              ],
-              "type": "time"
-            }
-          ],
-          "metricColumn": "mountpoint",
           "rawQuery": true,
-          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, o.obs_epoch, o.sat_count\n  FROM rtcm_messages r\n  CROSS JOIN LATERAL (\n    SELECT MIN(obs.obs_epoch) AS obs_epoch, COUNT(DISTINCT obs.sat_id) AS sat_count\n    FROM observations obs\n    WHERE obs.rtcm_id = r.rtcm_id\n  ) o\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  $__timeGroupAlias(msm.time_received,$__interval),\n  m.mountpoint AS metric,\n  SUM(msm.sat_count)/($__interval_ms/1000) AS \"rtcm_sat_count\"\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nGROUP BY 1,2\nORDER BY 1,2",
-          "refId": "A",
-          "select": [
-            [
-              {
-                "params": [
-                  "rtcm_msg_size"
-                ],
-                "type": "column"
-              },
-              {
-                "params": [
-                  "sum"
-                ],
-                "type": "aggregate"
-              },
-              {
-                "params": [
-                  "rtcm_sat_count"
-                ],
-                "type": "alias"
-              }
-            ]
-          ],
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          },
-          "table": "rtcm_packages",
-          "timeColumn": "receive_time",
-          "timeColumnType": "timestamp",
-          "where": [
-            {
-              "name": "$__timeFilter",
-              "params": [],
-              "type": "macro"
-            }
-          ]
+          "rawSql": "SELECT\n  $__timeGroupAlias(r.time_received,$__interval),\n  m.mountpoint AS metric,\n  SUM(r.sat_count)/($__interval_ms/1000) AS \"rtcm_sat_count\"\nFROM rtcm_messages r\nINNER JOIN mountpoints m ON m.mountpoint_id = r.mountpoint_id\nWHERE $__timeFilter(r.time_received)\n  AND r.mountpoint_id IN ($mountpoints)\n  AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\nGROUP BY 1,2\nORDER BY 1,2",
+          "refId": "A"
         }
       ],
       "title": "Satellite count $__interval-average",
@@ -423,24 +347,7 @@
           "format": "table",
           "rawQuery": true,
           "rawSql": "SELECT m.mountpoint, m.latitude, m.longitude\nFROM mountpoints m\nWHERE m.mountpoint_id IN ($mountpoints)\nAND EXISTS (\n  SELECT 1 FROM rtcm_messages r\n  WHERE r.mountpoint_id = m.mountpoint_id AND $__timeFilter(r.time_received))",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "refId": "A"
         }
       ],
       "title": "Mountpoint location from source table",
@@ -532,24 +439,7 @@
           "format": "table",
           "rawQuery": true,
           "rawSql": "SELECT m.mountpoint AS metric,\n  AVG(count_per_interval)/8/1024 AS \"kB/s average\"\nFROM (\n  SELECT\n    mountpoint_id,\n    $__timeGroup(time_received, $__interval) AS minute,\n    SUM(msg_size)/CAST($__interval_ms/1000 AS FLOAT) AS count_per_interval\n  FROM rtcm_messages\n  WHERE\n    $__timeFilter(time_received) AND mountpoint_id IN ($mountpoints)\n  GROUP BY mountpoint_id, minute\n) s\nINNER JOIN mountpoints m ON m.mountpoint_id = s.mountpoint_id\nINNER JOIN casters c ON c.caster_id = m.caster_id\nGROUP BY c.caster, m.mountpoint\nORDER BY c.caster, m.mountpoint\n",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "refId": "A"
         }
       ],
       "title": "Data flow average [kB/s]",
@@ -640,68 +530,9 @@
           },
           "editorMode": "code",
           "format": "time_series",
-          "group": [
-            {
-              "params": [
-                "1m",
-                "none"
-              ],
-              "type": "time"
-            }
-          ],
-          "metricColumn": "mountpoint",
           "rawQuery": true,
           "rawSql": "SELECT\n  $__timeGroupAlias(r.time_received,$__interval),\n  m.mountpoint AS metric,\n  SUM(r.msg_size)/CAST($__interval_ms/1000 AS FLOAT)/8/1024 AS \"kB/s average over $__interval\"\nFROM rtcm_messages r\nINNER JOIN mountpoints m ON m.mountpoint_id = r.mountpoint_id\nWHERE\n  $__timeFilter(r.time_received) AND r.mountpoint_id IN ($mountpoints)\nGROUP BY 1,2\nORDER BY 1,2",
-          "refId": "A",
-          "select": [
-            [
-              {
-                "params": [
-                  "rtcm_msg_size"
-                ],
-                "type": "column"
-              },
-              {
-                "params": [
-                  "sum"
-                ],
-                "type": "aggregate"
-              },
-              {
-                "params": [
-                  "rtcm_msg_size"
-                ],
-                "type": "alias"
-              }
-            ]
-          ],
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          },
-          "table": "rtcm_packages",
-          "timeColumn": "receive_time",
-          "timeColumnType": "timestamp",
-          "where": [
-            {
-              "name": "$__timeFilter",
-              "params": [],
-              "type": "macro"
-            }
-          ]
+          "refId": "A"
         }
       ],
       "title": "Data flow $__interval-average [kB/s]",
@@ -771,24 +602,7 @@
           "format": "table",
           "rawQuery": true,
           "rawSql": "SELECT\n  m.mountpoint as \"Mountpoint\",\n  l.disconnect_time as \"Disconnected at\",\n  l.reconnect_time as \"Reconnected at\",\n  to_char(coalesce(l.reconnect_time, CURRENT_TIMESTAMP)-l.disconnect_time, 'HH24:MI:SS') as \"Duration\"\nFROM connection_logger l\nINNER JOIN mountpoints m ON m.mountpoint_id = l.mountpoint_id\nWHERE\n  l.mountpoint_id IN ($mountpoints) AND (\n    $__timeFilter(l.disconnect_time) OR\n    $__timeFilter(l.reconnect_time) OR\n    l.reconnect_time IS NULL)\nORDER BY l.disconnect_time DESC",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "refId": "A"
         }
       ],
       "title": "Disconnected mountpoints",
@@ -855,24 +669,7 @@
           "format": "table",
           "rawQuery": true,
           "rawSql": "SELECT m.mountpoint as \"Mountpoint\", c.caster as \"Caster\", co.ecef_x as \"X\", co.ecef_y as \"Y\", co.ecef_z as \"Z\", co.anthgt as \"Antenna height\"\nFROM coordinates co\nINNER JOIN mountpoints m ON m.mountpoint_id = co.mountpoint_id\nINNER JOIN casters c ON c.caster_id = m.caster_id\nWHERE co.mountpoint_id IN ($mountpoints)\nORDER BY c.caster, m.mountpoint",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "refId": "A"
         }
       ],
       "title": "Coordinates [m]",
@@ -925,7 +722,7 @@
           "color": "rgba(255,0,255,0.7)"
         },
         "filterValues": {
-          "le": 1e-9
+          "le": 1e-09
         },
         "legend": {
           "show": true
@@ -954,25 +751,8 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, o.obs_epoch, o.sat_count\n  FROM rtcm_messages r\n  CROSS JOIN LATERAL (\n    SELECT MIN(obs.obs_epoch) AS obs_epoch, COUNT(DISTINCT obs.sat_id) AS sat_count\n    FROM observations obs\n    WHERE obs.rtcm_id = r.rtcm_id\n  ) o\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  $__timeGroupAlias(msm.time_received,$__interval),\n  m.mountpoint AS metric,\n  COUNT(msm.obs_epoch) AS \"epoch_obs\"\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nWHERE msm.obs_epoch IS NOT NULL AND msm.sat_count != 0\nGROUP BY 1,2\nORDER BY 1,2",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "rawSql": "SELECT\n  $__timeGroupAlias(r.time_received,$__interval),\n  m.mountpoint AS metric,\n  COUNT(*) AS \"epoch_obs\"\nFROM rtcm_messages r\nINNER JOIN mountpoints m ON m.mountpoint_id = r.mountpoint_id\nWHERE $__timeFilter(r.time_received)\n  AND r.mountpoint_id IN ($mountpoints)\n  AND r.sat_count > 0\n  AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\nGROUP BY 1,2\nORDER BY 1,2",
+          "refId": "A"
         }
       ],
       "title": "Messages / $__interval",
@@ -1081,25 +861,8 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, o.obs_epoch, o.sat_count\n  FROM rtcm_messages r\n  CROSS JOIN LATERAL (\n    SELECT MIN(obs.obs_epoch) AS obs_epoch, COUNT(DISTINCT obs.sat_id) AS sat_count\n    FROM observations obs\n    WHERE obs.rtcm_id = r.rtcm_id\n  ) o\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  $__timeGroup(msm.time_received, $__interval) AS time,\n  m.mountpoint AS metric,\n  AVG(MOD((EXTRACT(epoch FROM msm.time_received) +\n    CASE\n      WHEN msm.msg_type BETWEEN 1071 AND 1077 THEN $GPSleapseconds\n      WHEN msm.msg_type BETWEEN 1081 AND 1087 THEN $GLOleapseconds\n      WHEN msm.msg_type BETWEEN 1091 AND 1097 THEN $GALleapseconds\n      WHEN msm.msg_type BETWEEN 1121 AND 1127 THEN $BEIleapseconds\n    END)::NUMERIC(15,3),86400) - MOD((EXTRACT(epoch FROM msm.obs_epoch)),86400)) as value\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nWHERE msm.obs_epoch IS NOT NULL AND msm.sat_count != 0\nGROUP BY 1,2\nORDER BY 1,2",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, r.obs_epoch\n  FROM rtcm_messages r\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND r.sat_count > 0\n    AND r.obs_epoch IS NOT NULL\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  $__timeGroup(msm.time_received, $__interval) AS time,\n  m.mountpoint AS metric,\n  AVG(MOD((EXTRACT(epoch FROM msm.time_received) +\n    CASE\n      WHEN msm.msg_type BETWEEN 1071 AND 1077 THEN $GPSleapseconds\n      WHEN msm.msg_type BETWEEN 1081 AND 1087 THEN $GLOleapseconds\n      WHEN msm.msg_type BETWEEN 1091 AND 1097 THEN $GALleapseconds\n      WHEN msm.msg_type BETWEEN 1121 AND 1127 THEN $BEIleapseconds\n    END)::NUMERIC(15,3),86400) - MOD((EXTRACT(epoch FROM msm.obs_epoch)),86400)) as value\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nGROUP BY 1,2\nORDER BY 1,2",
+          "refId": "A"
         }
       ],
       "title": "Latency of MSM $__interval-average [s]",
@@ -1167,25 +930,8 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, o.obs_epoch, o.sat_count\n  FROM rtcm_messages r\n  CROSS JOIN LATERAL (\n    SELECT MIN(obs.obs_epoch) AS obs_epoch, COUNT(DISTINCT obs.sat_id) AS sat_count\n    FROM observations obs\n    WHERE obs.rtcm_id = r.rtcm_id\n  ) o\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  MAX(msm.time_received) AS time,\n  m.mountpoint AS metric,\n  MAX(MOD((EXTRACT(epoch FROM msm.time_received) +\n    CASE\n      WHEN msm.msg_type BETWEEN 1071 AND 1077 THEN $GPSleapseconds\n      WHEN msm.msg_type BETWEEN 1081 AND 1087 THEN $GLOleapseconds\n      WHEN msm.msg_type BETWEEN 1091 AND 1097 THEN $GALleapseconds\n      WHEN msm.msg_type BETWEEN 1121 AND 1127 THEN $BEIleapseconds\n    END)::NUMERIC(15,3),86400) - MOD((EXTRACT(epoch FROM msm.obs_epoch)),86400)) as max_latency\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nWHERE msm.obs_epoch IS NOT NULL AND msm.sat_count != 0\nGROUP BY m.mountpoint\nORDER BY time ASC",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, r.obs_epoch\n  FROM rtcm_messages r\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND r.sat_count > 0\n    AND r.obs_epoch IS NOT NULL\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  MAX(msm.time_received) AS time,\n  m.mountpoint AS metric,\n  MAX(MOD((EXTRACT(epoch FROM msm.time_received) +\n    CASE\n      WHEN msm.msg_type BETWEEN 1071 AND 1077 THEN $GPSleapseconds\n      WHEN msm.msg_type BETWEEN 1081 AND 1087 THEN $GLOleapseconds\n      WHEN msm.msg_type BETWEEN 1091 AND 1097 THEN $GALleapseconds\n      WHEN msm.msg_type BETWEEN 1121 AND 1127 THEN $BEIleapseconds\n    END)::NUMERIC(15,3),86400) - MOD((EXTRACT(epoch FROM msm.obs_epoch)),86400)) as max_latency\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nGROUP BY m.mountpoint\nORDER BY time ASC",
+          "refId": "A"
         }
       ],
       "title": "Maximum latency of MSM [s]",
@@ -1253,25 +999,8 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, o.obs_epoch, o.sat_count\n  FROM rtcm_messages r\n  CROSS JOIN LATERAL (\n    SELECT MIN(obs.obs_epoch) AS obs_epoch, COUNT(DISTINCT obs.sat_id) AS sat_count\n    FROM observations obs\n    WHERE obs.rtcm_id = r.rtcm_id\n  ) o\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  MAX(msm.time_received) AS time,\n  m.mountpoint AS metric,\n  MIN(MOD((EXTRACT(epoch FROM msm.time_received) +\n    CASE\n      WHEN msm.msg_type BETWEEN 1071 AND 1077 THEN $GPSleapseconds\n      WHEN msm.msg_type BETWEEN 1081 AND 1087 THEN $GLOleapseconds\n      WHEN msm.msg_type BETWEEN 1091 AND 1097 THEN $GALleapseconds\n      WHEN msm.msg_type BETWEEN 1121 AND 1127 THEN $BEIleapseconds\n    END)::NUMERIC(15,3),86400) - MOD((EXTRACT(epoch FROM msm.obs_epoch)),86400)) as max_latency\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nWHERE msm.obs_epoch IS NOT NULL AND msm.sat_count != 0\nGROUP BY m.mountpoint\nORDER BY time ASC",
-          "refId": "A",
-          "sql": {
-            "columns": [
-              {
-                "parameters": [],
-                "type": "function"
-              }
-            ],
-            "groupBy": [
-              {
-                "property": {
-                  "type": "string"
-                },
-                "type": "groupBy"
-              }
-            ],
-            "limit": 50
-          }
+          "rawSql": "WITH msm AS (\n  SELECT r.mountpoint_id, r.time_received, r.msg_type, r.obs_epoch\n  FROM rtcm_messages r\n  WHERE $__timeFilter(r.time_received)\n    AND r.mountpoint_id IN ($mountpoints)\n    AND r.sat_count > 0\n    AND r.obs_epoch IS NOT NULL\n    AND (r.msg_type BETWEEN 1071 AND 1077 OR\n       r.msg_type BETWEEN 1081 AND 1087 OR\n       r.msg_type BETWEEN 1091 AND 1097 OR\n       r.msg_type BETWEEN 1121 AND 1127)\n)\nSELECT\n  MAX(msm.time_received) AS time,\n  m.mountpoint AS metric,\n  MIN(MOD((EXTRACT(epoch FROM msm.time_received) +\n    CASE\n      WHEN msm.msg_type BETWEEN 1071 AND 1077 THEN $GPSleapseconds\n      WHEN msm.msg_type BETWEEN 1081 AND 1087 THEN $GLOleapseconds\n      WHEN msm.msg_type BETWEEN 1091 AND 1097 THEN $GALleapseconds\n      WHEN msm.msg_type BETWEEN 1121 AND 1127 THEN $BEIleapseconds\n    END)::NUMERIC(15,3),86400) - MOD((EXTRACT(epoch FROM msm.obs_epoch)),86400)) as max_latency\nFROM msm\nINNER JOIN mountpoints m ON m.mountpoint_id = msm.mountpoint_id\nGROUP BY m.mountpoint\nORDER BY time ASC",
+          "refId": "A"
         }
       ],
       "title": "Minimum latency of MSM [s]",
@@ -1335,7 +1064,11 @@
         "refresh": 1,
         "regex": "",
         "sort": 5,
-        "type": "query"
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "UYgXEmhnz"
+        }
       },
       {
         "current": {
@@ -1356,7 +1089,11 @@
         "refresh": 1,
         "regex": "",
         "sort": 5,
-        "type": "query"
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "UYgXEmhnz"
+        }
       },
       {
         "current": {
@@ -1376,7 +1113,11 @@
         "query": "SELECT m.mountpoint_id AS __value, m.mountpoint AS __text\nFROM mountpoints m\nJOIN casters c ON c.caster_id = m.caster_id\nWHERE EXISTS (SELECT 1 FROM rtcm_messages r WHERE r.mountpoint_id = m.mountpoint_id)\nAND c.caster IN ($casters)\nAND m.country IN ($countries)",
         "refresh": 1,
         "regex": "",
-        "type": "query"
+        "type": "query",
+        "datasource": {
+          "type": "postgres",
+          "uid": "UYgXEmhnz"
+        }
       }
     ]
   },
