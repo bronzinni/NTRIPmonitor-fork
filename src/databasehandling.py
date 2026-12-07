@@ -136,7 +136,6 @@ class NtripObservationHandler(DatabaseHandler):
         1010: "insert_observations",
         1011: "insert_observations",
         1012: "insert_observations",
-        1019: "insert_ephemerides_GPS",
         1071: "insert_observations",
         1072: "insert_observations",
         1073: "insert_observations",

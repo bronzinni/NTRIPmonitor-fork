@@ -63,12 +63,11 @@ class Decoder(ABC):
     @staticmethod
     def rtcmSimpleMetadata(params: dict):
         try:
-            # CBH: We are getting rid of message specific columns in the rtcm_messages table
-            # if params['msg_type'] >= 1071 and params['msg_type'] <= 1127:
-            #     satCount = len(params['data'][1])
-            #     obsEpochStr = Decoder.gnssEpochStr(params['msg_type'], params['data'][0][2] / 1000.0)
-            # else:
-            #     pass
+            # CBH: Store count of satellites for MSM messages
+            if params['msg_type'] >= 1071 and params['msg_type'] <= 1137:
+                sat_count = len(params['data'][1])
+            else:
+                sat_count = None
             decodedFrame = {
                 "mountpoint_id": params["mountpoint_id"],
                 "time_received": strftime(
@@ -77,6 +76,7 @@ class Decoder(ABC):
                 ),
                 "msg_type": params["msg_type"],
                 "msg_size": params["msg_size"],
+                "sat_count": sat_count,
             }
         except (KeyError, ValueError) as error:
             logger.info(
@@ -124,7 +124,10 @@ class DecoderMSM(Decoder):
     def __init__(self, params):
         super().__init__(params)
         self.data = params["data"]
-        self.timeStampInFrame = params["time_received"]
+        self.time_received = strftime(
+            f"%Y-%m-%d %H:%M:%S.{int(params['time_received'] % 1 * 1000000):06}",
+            gmtime(params["time_received"]),
+        )
         self.messageSize = params["msg_size"]
         self.mountPoint = params["mountpoint_id"]
         self.messageType = params["msg_type"]
@@ -260,7 +263,7 @@ class DecoderMSM(Decoder):
 
                             self.decodedObs.append(
                                 (
-                                    self.mountPoint,
+                                    self.time_received,
                                     obsEpochStr,
                                     self.messageType,
                                     constellation_id,

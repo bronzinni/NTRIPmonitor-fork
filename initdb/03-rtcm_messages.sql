@@ -3,7 +3,8 @@ CREATE TABLE IF NOT EXISTS rtcm_messages (
     mountpoint_id INT NOT NULL,
     time_received TIMESTAMPTZ NOT NULL,
     msg_type SMALLINT NOT NULL,
-    msg_size INTEGER
+    msg_size INTEGER,
+    sat_count INTEGER
 );
 
 CREATE UNIQUE INDEX idx_rtcm_time_id ON rtcm_messages(time_received, rtcm_id);
