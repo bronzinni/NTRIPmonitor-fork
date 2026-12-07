@@ -2,7 +2,6 @@ CREATE TABLE IF NOT EXISTS observations(
     obs_id BIGSERIAL,
     rtcm_id BIGINT NOT NULL,
     time_received TIMESTAMPTZ NOT NULL,
-    obs_epoch TIMESTAMPTZ NOT NULL,
     sat_sys CHAR(1),
     sat_id INT,
     sat_signal CHAR(2),
@@ -13,8 +12,6 @@ CREATE TABLE IF NOT EXISTS observations(
     obs_lock_time_indicator INTEGER
 );
 
-CREATE UNIQUE INDEX idx_obs_time_id ON observations(time_received, obs_id);
-
 SELECT create_hypertable('observations', by_range('time_received', INTERVAL '1 day'));
 
-CREATE INDEX ON observations(rtcm_id, sat_id);
+CREATE INDEX ON observations(rtcm_id);

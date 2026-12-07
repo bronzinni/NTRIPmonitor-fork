@@ -66,8 +66,10 @@ class Decoder(ABC):
             # CBH: Store count of satellites for MSM messages
             if params['msg_type'] >= 1071 and params['msg_type'] <= 1137:
                 sat_count = len(params['data'][1])
+                obs_epoch_str = DecoderMSM.gnssEpochStr(params['msg_type'], params['data'][0][2] / 1000.0)
             else:
                 sat_count = None
+                obs_epoch_str = None
             decodedFrame = {
                 "mountpoint_id": params["mountpoint_id"],
                 "time_received": strftime(
@@ -76,6 +78,7 @@ class Decoder(ABC):
                 ),
                 "msg_type": params["msg_type"],
                 "msg_size": params["msg_size"],
+                "obs_epoch": obs_epoch_str,
                 "sat_count": sat_count,
             }
         except (KeyError, ValueError) as error:
@@ -264,8 +267,6 @@ class DecoderMSM(Decoder):
                             self.decodedObs.append(
                                 (
                                     self.time_received,
-                                    obsEpochStr,
-                                    self.messageType,
                                     constellation_id,
                                     satId[satNo],
                                     satSignal,

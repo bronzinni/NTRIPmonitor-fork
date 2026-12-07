@@ -147,6 +147,7 @@ class Rtcm3:
             or (1101 <= messageType <= 1107)
             or (1111 <= messageType <= 1117)
             or (1121 <= messageType <= 1127)
+            or (1131 <= messageType <= 1137)
         ):
             head, numSats, _, numCells = self.__decodeMsmHeader(message)
             sat_obs = self.msm_sat_obs[messageType % 10]
@@ -292,16 +293,16 @@ class Rtcm3:
         1128: "Reserved MSM",
         1129: "Reserved MSM",
         1130: "Reserved MSM",
-        1131: "IRNSS MSM1 (Experimental, not implemented)",
-        1132: "IRNSS MSM2 (Experimental, not implemented)",
-        1133: "IRNSS MSM3 (Experimental, not implemented)",
-        1134: "IRNSS MSM4 (Experimental, not implemented)",
-        1135: "IRNSS MSM5 (Experimental, not implemented)",
-        1136: "IRNSS MSM6 (Experimental, not implemented)",
-        1137: "IRNSS MSM7 (Experimental, not implemented)",
-        1138: "Reserved MSM (Experimental)",
-        1139: "Reserved MSM (Experimental)",
-        1140: "Reserved MSM (Experimental)",
+        1131: "IRNSS MSM1",
+        1132: "IRNSS MSM2",
+        1133: "IRNSS MSM3",
+        1134: "IRNSS MSM4",
+        1135: "IRNSS MSM5",
+        1136: "IRNSS MSM6",
+        1137: "IRNSS MSM7",
+        1138: "Reserved MSM",
+        1139: "Reserved MSM",
+        1140: "Reserved MSM",
         1230: "GLONASS L1 and L2 Code-Phase Biases",
         # 4001-4095: "Proprietary Messages"
     }

@@ -60,11 +60,12 @@ AS $$
 BEGIN
     -- Insert into rtcm_messages and get the IDs
     WITH insertion AS (
-        INSERT INTO rtcm_messages (mountpoint_id, time_received, msg_type, msg_size, sat_count)
+        INSERT INTO rtcm_messages (mountpoint_id, time_received, msg_type, msg_size, obs_epoch, sat_count)
         SELECT (json_array_elements->>'mountpoint_id')::integer,
                (json_array_elements->>'time_received')::timestamp with time zone,
                (json_array_elements->>'msg_type')::integer,
                (json_array_elements->>'msg_size')::integer,
+               (json_array_elements->>'obs_epoch')::timestamp with time zone,
                (json_array_elements->>'sat_count')::integer
         FROM json_array_elements(decodedFrames)
         RETURNING rtcm_id
@@ -79,18 +80,17 @@ CREATE OR REPLACE FUNCTION public.insert_observations(decodedObsFrame json)
  LANGUAGE plpgsql
 AS $$
 BEGIN
-    INSERT INTO observations(rtcm_id, time_received, obs_epoch, sat_sys, sat_id, sat_signal, obs_code, obs_phase, obs_doppler, obs_snr, obs_lock_time_indicator)
+    INSERT INTO observations(rtcm_id, time_received, sat_sys, sat_id, sat_signal, obs_code, obs_phase, obs_doppler, obs_snr, obs_lock_time_indicator)
     SELECT (json_array_elements->>0)::bigint,
            (json_array_elements->>1)::timestamp with time zone,
-           (json_array_elements->>2)::timestamp with time zone,
-           (json_array_elements->>4)::char(1),
-           (json_array_elements->>5)::integer,
-           (json_array_elements->>6)::char(2),
+           (json_array_elements->>2)::char(1),
+           (json_array_elements->>3)::integer,
+           (json_array_elements->>4)::char(2),
+           (json_array_elements->>5)::double precision,
+           (json_array_elements->>6)::double precision,
            (json_array_elements->>7)::double precision,
            (json_array_elements->>8)::double precision,
-           (json_array_elements->>9)::double precision,
-           (json_array_elements->>10)::double precision,
-           (json_array_elements->>11)::integer
+           (json_array_elements->>9)::integer
     FROM json_array_elements(decodedObsFrame);
 END;
 $$;

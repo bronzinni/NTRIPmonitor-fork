@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS rtcm_messages (
     time_received TIMESTAMPTZ NOT NULL,
     msg_type SMALLINT NOT NULL,
     msg_size INTEGER,
+    obs_epoch TIMESTAMPTZ,
     sat_count INTEGER
 );
 
